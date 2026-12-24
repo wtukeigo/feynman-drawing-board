@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ja" data-app="feynman-drawing-board">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Feynman Drawing Board</title>
+  <link rel="stylesheet" href="app/style.css">
+  <link rel="stylesheet" href="app/lesson.css">
+  <script defer src="app/i18n.js"></script>
+  <script defer src="app/strings.js"></script>
+  <script defer src="app/particles.js"></script>
+  <script defer src="app/model.js"></script>
+  <script defer src="app/export-contract.js"></script>
+  <script defer src="app/latex-generator.js"></script>
+  <script defer src="app/export-client.js"></script>
+  <script defer src="app/preview.js"></script>
+  <script defer src="app/editor.js"></script>
+  <script defer src="app/library.js"></script>
+  <script defer src="app/physics.js"></script>
+  <script defer src="app/calculator.js"></script>
+  <script defer src="app/examples.js"></script>
+  <script defer src="app/amplitude.js"></script>
+  <script defer src="app/workspace.js"></script>
+  <script defer src="app/lesson.js"></script>
+  <script defer src="app/main.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="shell header-content">
+      <h1>Feynman Drawing Board</h1>
+      <div class="heading-actions">
+        <span id="draft-status" class="local-status" data-i18n="draft.offline"></span>
+        <button id="restore" class="header-btn" disabled data-i18n="draft.restore"></button>
+        <button id="import" class="header-btn" data-i18n="json.open"></button>
+        <input type="file" id="json-file" accept=".json,application/json" hidden>
+        <button id="download-json" class="header-btn" data-i18n="json.save"></button>
+        <button id="lesson-button" type="button" class="header-btn lesson-btn" data-i18n="lesson.button"></button>
+        <div data-language></div>
+      </div>
+    </div>
+  </header>
+  <dialog id="particles-dialog" aria-labelledby="search-title">
+    <div class="panel-heading">
+      <h2 id="search-title" data-i18n="species.find"></h2>
+      <form method="dialog"><button class="btn" data-i18n="close"></button></form>
+    </div>
+    <div class="gallery-controls">
+      <input id="species-query" type="search" autofocus data-i18n-attr="placeholder:species.hint aria-label:species.search">
+    </div>
+    <div id="species-list"></div>
+  </dialog>
+  <dialog id="gallery" aria-labelledby="gallery-title">
+    <div class="panel-heading">
+      <h2 id="gallery-title" data-i18n="gallery.find"></h2>
+      <form method="dialog"><button class="btn" data-i18n="close"></button></form>
+    </div>
+    <div class="gallery-controls">
+      <input id="query" type="search" autofocus data-i18n-attr="aria-label:gallery.search placeholder:gallery.hint">
+      <select id="category" data-i18n-attr="aria-label:gallery.kind"><option value="" data-i18n="gallery.all"></option></select>
+    </div>
+    <div id="examples"></div>
+    <p class="gallery-note" data-i18n="gallery.note"></p>
+  </dialog>
+  <main class="shell workspace">
+    <section class="panel editor-panel" aria-labelledby="diagram-title">
+      <div class="panel-heading">
+        <div class="title-group">
+          <label class="sr-only" for="diagram-title-input" data-i18n="title"></label>
+          <input id="diagram-title-input" class="title-input" type="text" autocomplete="off">
+          <h2 id="diagram-title" class="sr-only"></h2>
+        </div>
+        <div class="heading-actions">
+          <button id="sample-btn" class="btn gallery-btn" data-i18n="gallery.find"></button>
+          <button id="save-btn" type="button" class="btn" data-i18n="save"></button>
+          <button id="library-btn" type="button" class="btn" aria-expanded="false" aria-controls="library" data-i18n="saved.list"></button>
+
+          <button id="clear-btn" type="button" class="btn btn-subtle" data-i18n="new"></button>
+        </div>
+      </div>
+
+      <div id="library" class="toolbar" hidden></div>
+      <p id="library-message" role="status" hidden></p>
+      <div class="toolbar" role="toolbar" data-i18n-attr="aria-label:tools">
+        <div class="tool-group" role="radiogroup" data-i18n-attr="aria-label:tool.mode">
+          <button type="button" class="btn tool-btn" data-tool="select" aria-pressed="true" data-i18n="tool.select"></button>
+          <button type="button" class="btn tool-btn" data-tool="add-vertex" aria-pressed="false" data-i18n="tool.vertex"></button>
+          <button type="button" class="btn tool-btn" data-tool="add-edge" aria-pressed="false" data-i18n="tool.edge"></button>
+        </div>
+        <div class="tool-group tidy-tools">
+          <div>
+            <label for="tidy-mode" data-i18n="tidy.target"></label>
+            <select id="tidy-mode">
+                <option value="angle" data-i18n="tidy.angle"></option>
+                <option value="length" data-i18n="tidy.length"></option>
+                <option value="both" data-i18n="tidy.both"></option>
+            </select>
+          </div>
+          <button id="tidy-btn" type="button" class="btn" data-i18n="tidy.run" data-i18n-attr="title:tidy.hint"></button>
+          <button id="undo-btn" type="button" class="btn" disabled data-i18n="undo"></button>
+          <button id="redo-btn" type="button" class="btn" disabled data-i18n="redo"></button>
+          <button id="delete-btn" type="button" class="btn btn-danger" disabled data-i18n="delete"></button>
+        </div>
+        <label class="snap-toggle">
+          <input id="snap-toggle" type="checkbox">
+          <span data-i18n="snap"></span>
+        </label>
+      </div>
+
+      <div class="drawing-area">
+        <canvas id="diagram-preview" width="720" height="360" role="img"
+          data-i18n="canvas" data-i18n-attr="aria-label:canvas"></canvas>
+      </div>
+
+      <div class="diagram-info">
+        <span id="diagram-counts"></span>
+        <strong id="topology"></strong>
+      </div>
+      <div class="canvas-footer">
+        <p id="status-message" class="status-message" aria-live="polite"></p>
+        <p id="export-status" class="export-status"></p>
+      </div>
+
+      <details id="amp-panel" class="export-section">
+        <summary data-i18n="amp.summary"></summary>
+        <p class="scope" data-i18n="amp.scope"></p>
+        <strong id="amp-title"></strong>
+        <div id="amp-formula"></div>
+        <div id="amp-numbers" hidden>
+          <div class="export-controls">
+            <label><span data-i18n="amp.energy"></span><input id="amp-energy" type="number" value="10" min="0" step="any"></label>
+            <label><span data-i18n="amp.theta"></span><input id="amp-angle" type="number" min="0" max="180" value="90" step="any"></label>
+            <output id="amp-value"></output>
+          </div>
+        </div>
+        <small id="amp-note"></small>
+        <button class="btn" id="amp-copy" hidden data-i18n="amp.copy"></button>
+      </details>
+
+      <details id="calculator" class="export-section">
+        <summary data-i18n="calc.summary"></summary>
+        <div class="form-fields">
+          <p class="scope" data-i18n="calc.scope"></p>
+          <label><span data-i18n="calc.quantity"></span><select id="calc-mode"><option value="scatter" data-i18n="calc.scatter"></option><option value="decay" data-i18n="calc.decay"></option></select></label>
+          <button class="btn" id="calc-example" type="button" hidden data-i18n="calc.example"></button>
+          <label><span data-i18n="calc.formula"></span><select id="calc-model"><option value="auto" data-i18n="calc.auto"></option><option value="vector" data-i18n="calc.vector"></option><option value="general" data-i18n="calc.general"></option></select></label>
+          <p data-i18n="calc.choose"></p>
+          <div id="calc-legs"></div><output id="calc-process"></output>
+          <label id="calc-beam"><span data-i18n="calc.energy"></span><input id="calc-energy" type="number" step="any" value="10"></label>
+          <div id="calc-vector" hidden>
+            <label><span data-i18n="calc.M"></span><input id="calc-M" type="number" step="any"></label>
+            <label><span data-i18n="calc.width"></span><input id="calc-width" type="number" step="any"></label>
+            <label><span data-i18n="calc.gi"></span><input id="calc-gi" type="number" step="any"></label>
+            <label><span data-i18n="calc.gf"></span><input id="calc-gf" type="number" step="any"></label>
+          </div>
+          <div id="calc-general" hidden>
+            <label><span id="calc-amp-label"></span><input id="calc-amp" type="number" step="any"></label>
+            <label><input type="checkbox" id="calc-identical"> <span data-i18n="calc.identical"></span></label>
+          </div>
+          <button class="btn" type="button" id="calc-run" data-i18n="calc.run"></button>
+          <output id="calc-result" aria-live="polite"></output>
+        </div>
+      </details>
+      <section class="export-section" data-i18n-attr="aria-label:export.area">
+        <div class="export-controls">
+          <div class="export-format-group">
+            <label for="export-format" data-i18n="export.format"></label>
+            <select id="export-format"></select>
+          </div>
+          <button id="export-btn" type="button" class="btn btn-primary" data-i18n="export.run"></button>
+          <button id="export-refresh-btn" type="button" class="btn btn-subtle" data-i18n="export.refresh"></button>
+        </div>
+        <p id="export-capability-note" class="export-capability-note"></p>
+        <p id="export-feedback" class="export-feedback" aria-live="polite" hidden></p>
+        <div id="export-error" class="export-error" role="alert" hidden>
+          <div class="export-error-header">
+            <strong id="export-error-title" data-i18n="export.error"></strong>
+            <button id="export-error-close" type="button" class="btn btn-subtle" data-i18n="close"></button>
+          </div>
+          <p id="export-error-message" class="export-error-message"></p>
+          <pre id="export-error-details" class="export-error-details" hidden></pre>
+        </div>
+        <details id="export-help" class="latex-preview">
+          <summary data-i18n="export.help"></summary>
+          <ul>
+            <li data-i18n="export.help.tex"></li>
+            <li data-i18n="export.help.pdf"></li>
+            <li data-i18n="export.help.image"></li>
+            <li data-i18n="export.help.local"></li>
+          </ul>
+        </details>
+        <details id="latex-preview-details" class="latex-preview">
+          <summary data-i18n="export.code"></summary>
+          <div class="latex-preview-actions">
+            <button id="copy-tex-btn" type="button" class="btn btn-subtle" data-i18n="export.copy"></button>
+          </div>
+          <pre id="latex-preview-code" class="latex-preview-code"></pre>
+        </details>
+      </section>
+    </section>
+
+    <aside class="panel catalogue" aria-labelledby="inspector-title">
+      <section id="draft-panel">
+        <h2 id="inspector-title" data-i18n="line.new"></h2>
+        <div class="form-fields">
+          <div class="field">
+            <button class="btn species-btn" type="button" id="particle-picker-search" data-i18n="species.find"></button>
+            <label for="particle-picker-category" data-i18n="category"></label>
+            <select id="particle-picker-category"></select>
+            <label for="particle-picker" data-i18n="particle"></label>
+            <select id="particle-picker"></select>
+          </div>
+          <div id="custom-field" class="field" hidden>
+            <label for="custom-particle" data-i18n="particle.custom"></label>
+            <input id="custom-particle" type="text" placeholder="X⁰" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="draft-line-kind" data-i18n="line.kind"></label>
+            <select id="draft-line-kind"></select>
+          </div>
+          <div class="field">
+            <label for="draft-bend" data-i18n="line.shape"></label>
+            <select id="draft-bend"></select>
+          </div>
+        </div>
+        <div class="swatch-row">
+          <span class="swatch-label" data-i18n="line.sample"></span>
+          <canvas id="draft-line-swatch" class="line-swatch" width="104" height="28" aria-hidden="true"></canvas>
+        </div>
+        <dl class="particle-details" aria-live="polite">
+          <div><dt data-i18n="particle.shown"></dt><dd id="particle-name"></dd></div>
+          <div><dt data-i18n="latex.label"></dt><dd id="particle-latex"></dd></div>
+          <div><dt data-i18n="line.applied"></dt><dd id="particle-line"></dd></div>
+        </dl>
+      </section>
+
+      <section id="edge-panel" hidden>
+        <div class="inspector-heading">
+          <h2 data-i18n="line.selected"></h2>
+          <span id="edge-id-badge" class="item-badge"></span>
+        </div>
+        <div class="form-fields">
+          <div class="field">
+            <button class="btn species-btn" type="button" id="edge-particle-picker-search" data-i18n="species.find"></button>
+            <label for="edge-particle-picker-category" data-i18n="category"></label>
+            <select id="edge-particle-picker-category"></select>
+            <label for="edge-particle-picker" data-i18n="particle"></label>
+            <select id="edge-particle-picker"></select>
+          </div>
+          <div id="edge-custom-field" class="field" hidden>
+            <label for="edge-custom-particle" data-i18n="particle.custom"></label>
+            <input id="edge-custom-particle" type="text" placeholder="X⁰" autocomplete="off">
+          </div>
+          <div class="field">
+            <label for="edge-line-kind" data-i18n="line.kind"></label>
+            <select id="edge-line-kind"></select>
+          </div>
+          <div class="field">
+            <label for="edge-bend" data-i18n="line.shape"></label>
+            <select id="edge-bend"></select>
+          </div>
+          <div class="field">
+            <label for="edge-label-side" data-i18n="label.side"></label>
+            <select id="edge-label-side"><option value="auto" data-i18n="label.auto"></option><option value="above" data-i18n="label.above"></option><option value="below" data-i18n="label.below"></option></select>
+          </div>
+          <div class="field">
+            <label for="edge-label-mode" data-i18n="label.show"></label>
+            <select id="edge-label-mode">
+              <option value="auto" data-i18n="label.particle"></option>
+              <option value="hidden" data-i18n="label.hidden"></option>
+              <option value="text" data-i18n="label.text"></option>
+            </select>
+          </div>
+          <div id="edge-label-text-field" class="field" hidden>
+            <label for="edge-label-text" data-i18n="label.string"></label>
+            <input id="edge-label-text" type="text" placeholder="p₁" autocomplete="off">
+          </div>
+        </div>
+        <div class="swatch-row">
+          <span class="swatch-label" data-i18n="line.sample"></span>
+          <canvas id="edge-line-swatch" class="line-swatch" width="104" height="28" aria-hidden="true"></canvas>
+        </div>
+        <dl class="particle-details" aria-live="polite">
+          <div><dt data-i18n="line.length"></dt><dd id="edge-length"></dd></div>
+          <div><dt data-i18n="latex.label"></dt><dd id="edge-latex"></dd></div>
+        </dl>
+        <div class="inspector-actions">
+          <button id="edge-reverse-btn" type="button" class="btn" data-i18n="line.reverse"></button>
+          <button id="edge-delete-btn" type="button" class="btn btn-danger" data-i18n="line.delete"></button>
+        </div>
+      </section>
+
+      <section id="vertex-panel" hidden>
+        <div class="inspector-heading">
+          <h2 data-i18n="vertex.selected"></h2>
+          <span id="vertex-id-badge" class="item-badge"></span>
+        </div>
+        <div class="form-fields">
+          <div class="coord-grid">
+            <div class="field">
+              <label for="vertex-x" data-i18n="vertex.x"></label>
+              <input id="vertex-x" type="number" step="1">
+            </div>
+            <div class="field">
+              <label for="vertex-y" data-i18n="vertex.y"></label>
+              <input id="vertex-y" type="number" step="1">
+            </div>
+          </div>
+          <div class="field">
+            <label for="vertex-marker" data-i18n="vertex.marker"></label>
+            <select id="vertex-marker">
+              <option value="dot" data-i18n="vertex.dot"></option>
+              <option value="cross" data-i18n="vertex.cross"></option>
+              <option value="none" data-i18n="vertex.none"></option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="vertex-label-side" data-i18n="label.side"></label>
+            <select id="vertex-label-side"><option value="auto" data-i18n="label.auto"></option><option value="above" data-i18n="label.above"></option><option value="below" data-i18n="label.below"></option></select>
+          </div>
+          <div class="field">
+            <label for="vertex-label-mode" data-i18n="vertex.label"></label>
+            <select id="vertex-label-mode">
+              <option value="none" data-i18n="vertex.noLabel"></option>
+              <option value="particle" data-i18n="vertex.fromParticle"></option>
+              <option value="text" data-i18n="label.text"></option>
+            </select>
+          </div>
+          <div id="vertex-particle-field" class="field" hidden>
+            <button class="btn species-btn" type="button" id="vertex-particle-picker-search" data-i18n="species.find"></button>
+            <label for="vertex-particle-picker-category" data-i18n="category"></label>
+            <select id="vertex-particle-picker-category"></select>
+            <label for="vertex-particle-picker" data-i18n="vertex.particle"></label>
+            <select id="vertex-particle-picker"></select>
+          </div>
+          <div id="vertex-custom-field" class="field" hidden>
+            <label for="vertex-custom-particle" data-i18n="particle.custom"></label>
+            <input id="vertex-custom-particle" type="text" placeholder="X⁰" autocomplete="off">
+          </div>
+          <div id="vertex-label-text-field" class="field" hidden>
+            <label for="vertex-label-text" data-i18n="label.string"></label>
+            <input id="vertex-label-text" type="text" placeholder="A" autocomplete="off">
+          </div>
+        </div>
+        <dl class="particle-details" aria-live="polite">
+          <div><dt data-i18n="vertex.lines"></dt><dd id="vertex-connections"></dd></div>
+        </dl>
+        <div class="inspector-actions">
+          <button id="add-loop-btn" type="button" class="btn" data-i18n="vertex.loop"></button>
+          <button id="vertex-delete-btn" type="button" class="btn btn-danger" data-i18n="vertex.delete"></button>
+        </div>
+      </section>
+
+      <details class="line-legend" open>
+        <summary data-i18n="line.legend"></summary>
+        <ul id="line-legend-list" class="legend-list"></ul>
+      </details>
+    </aside>
+    <noscript>Turn on JavaScript to use the editor. ／ 編集画面を表示するには JavaScript を有効にしてください。</noscript>
+  </main>
+</body>
+</html>
