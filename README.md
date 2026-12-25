@@ -82,7 +82,7 @@ bash build.sh        # macOS 14 or later with the Xcode Command Line Tools; writ
 
 Saved diagrams go to `~/Library/Application Support/Feynman Drawing Board/Diagrams` on macOS and `~/.feynman-drawing-board/diagrams` elsewhere. Set `FEYNMAN_DRAWING_BOARD_DATA` to use another folder. `app/strings.js` holds the text in both languages.
 
-Part of [hep-tools](https://github.com/wtukeigo/hep-tools), three small apps for learning particle physics.
+Part of [hep-tools](https://github.com/wtukeigo/hep-tools), small apps for particle physics.
 
 ## License
 

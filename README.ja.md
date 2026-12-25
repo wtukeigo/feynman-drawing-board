@@ -82,7 +82,7 @@ bash build.sh        # macOS 14 以降と Xcode Command Line Tools。dist/feynma
 
 保存した図は macOS では `~/Library/Application Support/Feynman Drawing Board/Diagrams`、それ以外では `~/.feynman-drawing-board/diagrams` に入ります。`FEYNMAN_DRAWING_BOARD_DATA` で別のフォルダを指定できます。日英の文言は `app/strings.js` にあります。
 
-素粒子物理を学ぶ3つのアプリ [hep-tools](https://github.com/wtukeigo/hep-tools) のひとつです。
+素粒子物理の小さなアプリ集 [hep-tools](https://github.com/wtukeigo/hep-tools) のひとつです。
 
 ## ライセンス
 
