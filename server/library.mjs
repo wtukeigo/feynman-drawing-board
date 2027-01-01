@@ -31,8 +31,11 @@ export async function listDiagrams() {
   for (const file of files) {
     const id = path.basename(file, ".json");
     if (file !== id + ".json" || !validId(id)) continue;
-    const { savedAt, diagram } = await readDiagram(id);
-    entries.push({ id, savedAt, title: diagram.title });
+    // One damaged file must not hide the others.
+    try {
+      const { savedAt, diagram } = await readDiagram(id);
+      entries.push({ id, savedAt, title: diagram.title });
+    } catch {}
   }
   return entries;
 }

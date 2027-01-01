@@ -55,6 +55,7 @@
       throw new Problem(decay?'calc.needDecay':'calc.needScatter');
     const pair=legs=>legs.map(l=>l.species).sort().join(',');
     const mass=l=>number((settings.model==='general' ? settings.masses?.[l.id] : undefined) ?? masses[l.species],T('calc.massOf',{name:l.name}));
+    if (decay && settings.model==='auto' && masses[incoming[0].species]===undefined) throw new Problem('calc.unknown');
     const E=decay?number(mass(incoming[0]),T('quantity.parent'),true):number(settings.energy,T('quantity.energy'),true);
     let value, model;
     if (settings.model==='vector') {

@@ -98,13 +98,17 @@ export function createRequestHandler(compilerOptions = {}) {
       const url = new URL(req.url || "/", "http://127.0.0.1");
       const { pathname } = url;
 
-      if (pathname === "/api/library" || pathname.startsWith("/api/library/")) {
+      const inLibrary = pathname === "/api/library" || pathname.startsWith("/api/library/");
+      if (pathname.startsWith("/api/")) {
+        // Only this app's own page may use the server, not other web sites.
         const host = req.headers.host || "";
         if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host) ||
-            req.headers["x-feynman-library"] !== "1" ||
+            (inLibrary && req.headers["x-feynman-library"] !== "1") ||
             (req.headers.origin && req.headers.origin !== "http://" + host)) {
           return sendJson(res, 403, { error: T("server.denied") });
         }
+      }
+      if (inLibrary) {
         const draft = pathname === "/api/library/draft";
         if (draft && req.method === "GET") {
           try { return sendJson(res, 200, await readDiagram("draft")); }

@@ -61,6 +61,8 @@ export async function loadBrowserCore() {
     Object,
     Map,
     Set,
+    RegExp,
+    JSON,
     RangeError,
     Error,
     Uint8Array
@@ -69,6 +71,7 @@ export async function loadBrowserCore() {
   const context = vm.createContext(sandbox);
 
   const scripts = [
+    "app/mathtext.js",
     "app/particles.js",
     "app/model.js",
     "app/export-contract.js",

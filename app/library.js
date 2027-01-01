@@ -24,9 +24,12 @@
       localStorage.setItem(prefix + id, JSON.stringify({ id, diagram, savedAt: new Date().toISOString() }));
     },
     list() {
-      return Object.keys(localStorage).filter(key => key.startsWith(prefix)).map(key => {
-        const { id, savedAt, diagram } = JSON.parse(localStorage.getItem(key));
-        return { id, savedAt, title: diagram.title };
+      // One damaged record must not hide the others.
+      return Object.keys(localStorage).filter(key => key.startsWith(prefix)).flatMap(key => {
+        try {
+          const { id, savedAt, diagram } = JSON.parse(localStorage.getItem(key));
+          return [{ id, savedAt, title: diagram.title }];
+        } catch { return []; }
       });
     },
     read(id) { return JSON.parse(localStorage.getItem(prefix + id)); }

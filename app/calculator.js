@@ -1,5 +1,5 @@
 (() => {
-  FeynmanDrawingBoard.setupCalculator = (editor,canvas) => {
+  FeynmanDrawingBoard.setupCalculator = (editor,canvas,open) => {
     const el=id=>document.getElementById('calc-'+id);
     const panel=document.getElementById('calculator');
     const {inspect,calculate,masses}=FeynmanDrawingBoard.physics;
@@ -49,27 +49,27 @@
     el('mode').onchange=()=>{initial.clear();show();};
     el('model').onchange=show;
     el('example').onclick=()=>{
-      const d=FeynmanDrawingBoard.model.createDiagram('Z → μ⁻ μ⁺');
-      d.vertices=[{id:'joint',x:360,y:180,marker:'dot'}];
-      for (const [id,x,y] of [['z',120,180],['muon',570,75],['antimuon',570,285]]) {
-        const particle={kind:'preset',id};
-        d.vertices.push({id,x,y,marker:'none'});
-        d.edges.push({id:'leg-'+id,from:id==='z'?id:'joint',to:id==='z'?'joint':id,particle});
-      }
-      editor.replaceDiagram(d);
+      // Example 07, with names for its lines.
+      const sample=FeynmanDrawingBoard.examples.find(e=>e.number==='07').open();
+      const names={z:'leg-z',muon:'leg-muon',antimuon:'leg-antimuon'};
+      open({...sample,edges:sample.edges.map(e=>({...e,id:names[e.particle.id]}))});
+      document.getElementById('calc-area').hidden=false; panel.open=true; refresh();
       initial=new Set(['leg-z']);
       el('model').value='auto';show();
     };
-    canvas.addEventListener('pointerdown',event=>{
-      if (!panel.open || event.button!==0) return;
-      event.stopImmediatePropagation();
+    // A click on an external line chooses it. Other clicks edit the diagram as usual.
+    const legAt=event=>{
+      const hit=FeynmanDrawingBoard.hitAt(event);
+      return hit&&graph.legs.find(l=>hit.kind==='vertex'?l.tip===hit.id:l.id===hit.id);
+    };
+    for (const type of ['pointerdown','dblclick']) canvas.addEventListener(type,event=>{
+      if (!panel.open || event.button!==0 || editor.getState().tool!=='select') return;
       refresh();
-      const viewport=FeynmanDrawingBoard.viewport;
-      const hit=viewport.hitTest(editor.getState().diagram,viewport.clientToDiagram(canvas,event.clientX,event.clientY));
-      const leg=graph.legs.find(l=>hit?.kind==='vertex'?l.tip===hit.id:l.id===(hit?.edgeId??hit?.id));
-      if(leg) toggle(leg.id);
+      const leg=legAt(event);
+      if (!leg) return;
+      event.stopImmediatePropagation();
+      if (type==='pointerdown') toggle(leg.id);
     },true);
-    canvas.addEventListener('dblclick',event=>{if(panel.open) event.stopImmediatePropagation();},true);
     el('run').onclick=()=>{
       try {
         const r=calculate(graph,initial,{mode:el('mode').value,model:el('model').value,energy:el('energy').value,

@@ -1,362 +1,164 @@
+// TikZ-Feynman source. Positions, curves and label places come from the model, so the PDF matches the screen.
 (() => {
   "use strict";
 
-  const { model } = globalThis.FeynmanDrawingBoard;
-  const DEFAULT_PX_PER_CM = 60;
+  const { model, mathtext } = globalThis.FeynmanDrawingBoard;
+  const PX_PER_CM = 60;
 
-  const TEX_SPECIAL_ESCAPES = Object.freeze({
-    "\\": "\\textbackslash{}",
-    "{": "\\{",
-    "}": "\\}",
-    "$": "\\$",
-    "&": "\\&",
-    "#": "\\#",
-    "%": "\\%",
-    "_": "\\_",
-    "^": "\\textasciicircum{}",
-    "~": "\\textasciitilde{}",
-    "[": "{[}",
-    "]": "{]}",
-    ",": "{,}",
-    "=": "{=}",
-    "<": "\\textless{}",
-    ">": "\\textgreater{}",
-    "|": "\\textbar{}"
-  });
-
-  const UNICODE_MATH_MAP = Object.freeze({
-    "⁺": "\\ensuremath{^{+}}",
-    "⁻": "\\ensuremath{^{-}}",
-    "⁰": "\\ensuremath{^{0}}",
-    "¹": "\\ensuremath{^{1}}",
-    "²": "\\ensuremath{^{2}}",
-    "³": "\\ensuremath{^{3}}",
-    "⁴": "\\ensuremath{^{4}}",
-    "⁵": "\\ensuremath{^{5}}",
-    "⁶": "\\ensuremath{^{6}}",
-    "⁷": "\\ensuremath{^{7}}",
-    "⁸": "\\ensuremath{^{8}}",
-    "⁹": "\\ensuremath{^{9}}",
-    "₀": "\\ensuremath{_{0}}",
-    "₁": "\\ensuremath{_{1}}",
-    "₂": "\\ensuremath{_{2}}",
-    "₃": "\\ensuremath{_{3}}",
-    "₄": "\\ensuremath{_{4}}",
-    "₅": "\\ensuremath{_{5}}",
-    "₆": "\\ensuremath{_{6}}",
-    "₇": "\\ensuremath{_{7}}",
-    "₈": "\\ensuremath{_{8}}",
-    "₉": "\\ensuremath{_{9}}",
-    "₊": "\\ensuremath{_{+}}",
-    "₋": "\\ensuremath{_{-}}",
-    "ₑ": "\\ensuremath{_{e}}",
-    "ₛ": "\\ensuremath{_{s}}",
-    "ₗ": "\\ensuremath{_{l}}",
-    "ₐ": "\\ensuremath{_{a}}",
-    "ᵢ": "\\ensuremath{_{i}}",
-    "ⱼ": "\\ensuremath{_{j}}",
-    "ₖ": "\\ensuremath{_{k}}",
-    "ₘ": "\\ensuremath{_{m}}",
-    "ₙ": "\\ensuremath{_{n}}",
-    "ₚ": "\\ensuremath{_{p}}",
-    "ₜ": "\\ensuremath{_{t}}",
-    "ₓ": "\\ensuremath{_{x}}",
-    "′": "\\ensuremath{^{\\prime}}",
-    "∗": "\\ensuremath{^{*}}",
-    "−": "\\ensuremath{-}",
-    "±": "\\ensuremath{\\pm}",
-    "∓": "\\ensuremath{\\mp}",
-    "×": "\\ensuremath{\\times}",
-    "·": "\\ensuremath{\\cdot}",
-    "→": "\\ensuremath{\\to}",
-    "←": "\\ensuremath{\\leftarrow}",
-    "↔": "\\ensuremath{\\leftrightarrow}",
-    "⇒": "\\ensuremath{\\Rightarrow}",
-    "≤": "\\ensuremath{\\le}",
-    "≥": "\\ensuremath{\\ge}",
-    "≠": "\\ensuremath{\\ne}",
-    "≈": "\\ensuremath{\\approx}",
-    "∞": "\\ensuremath{\\infty}",
-    "∂": "\\ensuremath{\\partial}",
-    "∇": "\\ensuremath{\\nabla}",
-    "ℓ": "\\ensuremath{\\ell}",
-    "α": "\\ensuremath{\\alpha}",
-    "β": "\\ensuremath{\\beta}",
-    "γ": "\\ensuremath{\\gamma}",
-    "δ": "\\ensuremath{\\delta}",
-    "ε": "\\ensuremath{\\varepsilon}",
-    "ζ": "\\ensuremath{\\zeta}",
-    "η": "\\ensuremath{\\eta}",
-    "θ": "\\ensuremath{\\theta}",
-    "ϑ": "\\ensuremath{\\vartheta}",
-    "ι": "\\ensuremath{\\iota}",
-    "κ": "\\ensuremath{\\kappa}",
-    "λ": "\\ensuremath{\\lambda}",
-    "μ": "\\ensuremath{\\mu}",
-    "ν": "\\ensuremath{\\nu}",
-    "ξ": "\\ensuremath{\\xi}",
-    "π": "\\ensuremath{\\pi}",
-    "ρ": "\\ensuremath{\\rho}",
-    "ϱ": "\\ensuremath{\\varrho}",
-    "σ": "\\ensuremath{\\sigma}",
-    "ς": "\\ensuremath{\\varsigma}",
-    "τ": "\\ensuremath{\\tau}",
-    "υ": "\\ensuremath{\\upsilon}",
-    "φ": "\\ensuremath{\\varphi}",
-    "ϕ": "\\ensuremath{\\phi}",
-    "χ": "\\ensuremath{\\chi}",
-    "ψ": "\\ensuremath{\\psi}",
-    "ω": "\\ensuremath{\\omega}",
-    "Γ": "\\ensuremath{\\Gamma}",
-    "Δ": "\\ensuremath{\\Delta}",
-    "Θ": "\\ensuremath{\\Theta}",
-    "Λ": "\\ensuremath{\\Lambda}",
-    "Ξ": "\\ensuremath{\\Xi}",
-    "Π": "\\ensuremath{\\Pi}",
-    "Σ": "\\ensuremath{\\Sigma}",
-    "Υ": "\\ensuremath{\\Upsilon}",
-    "Φ": "\\ensuremath{\\Phi}",
-    "Ψ": "\\ensuremath{\\Psi}",
-    "Ω": "\\ensuremath{\\Omega}"
-  });
-
-  const COMBINING_BAR = "\u0304";
-  const COMBINING_BAR_LETTERS = /^[A-Za-z]$/;
-
-  /**
-   * Escape arbitrary user-supplied text so it is always rendered as inert text in LaTeX.
-   * Never interprets backslashes, braces, brackets, or TeX macros.
-   * @param {string} raw
-   * @returns {string}
-   */
-  function escapeLatexText(raw) {
-    const cleaned = String(raw).replace(/[\u0000-\u001F\u007F]+/g, " ").trim();
-    if (!cleaned) return "";
-
-    const chars = Array.from(cleaned);
-    let out = "";
-    for (let i = 0; i < chars.length; i += 1) {
-      const ch = chars[i];
-      if (chars[i + 1] === COMBINING_BAR && COMBINING_BAR_LETTERS.test(ch)) {
-        out += `\\ensuremath{\\bar{${ch}}}`;
-        i += 1;
-        continue;
-      }
-      if (ch === COMBINING_BAR) {
-        continue;
-      }
-      if (Object.hasOwn(TEX_SPECIAL_ESCAPES, ch)) {
-        out += TEX_SPECIAL_ESCAPES[ch];
-      } else if (Object.hasOwn(UNICODE_MATH_MAP, ch)) {
-        out += UNICODE_MATH_MAP[ch];
-      } else {
-        out += ch;
-      }
-    }
-    return out;
-  }
-
-  /** @param {string} raw @returns {string} */
-  function sanitizeComment(raw) {
-    return String(raw)
-      .replace(/[\u0000-\u001F\u007F]+/g, " ")
-      .replace(/\\/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
-  }
-
-  /** @param {number} value @returns {string} */
-  function formatCoord(value) {
+  const sanitizeComment = raw => String(raw).replace(/[\u0000-\u001F\u007F\u2028\u2029\\]+/g, " ").replace(/\s+/g, " ").trim();
+  const formatCoord = value => {
     const rounded = Math.round(value * 1000) / 1000;
     return Object.is(rounded, -0) ? "0" : String(rounded);
-  }
+  };
+
+  // TikZ-Feynman's own names where it has them, and the names defined below where it does not.
+  const straight = { 0: "plain", 1: "fermion", "-1": "anti fermion", in: "majorana", out: "anti majorana" };
+  const styles = {
+    wave: ["boson"], coil: ["gluon"], dashed: ["scalar"], dotted: ["ghost"], double: ["double line"], triple: ["wide double line", "plain"],
+    zigzag: ["zigzag line"], doublewave: ["graviton"], wavestraight: ["boson", "plain"], coilstraight: ["gluon", "plain"]
+  };
+  const sines = "decorate, decoration={complete sines, meta-amplitude=1.5mm, segment length=2.5mm}";
+  const definitions = {
+    boson: `/tikzfeynman/boson/.style={/tikz/draw, /tikz/decorate, /tikz/decoration={complete sines, meta-amplitude=1.5mm, segment length=2.5mm}}`,
+    "double line": "double line/.style={draw, double, double distance=2pt}",
+    "wide double line": "wide double line/.style={draw, double, double distance=4pt}",
+    "zigzag line": "zigzag line/.style={draw, decorate, decoration={zigzag, amplitude=0.75mm, segment length=#1}}",
+    graviton: `graviton/.style={draw, double, double distance=1.2pt, ${sines}}`
+  };
+  const arrowStyles = { 1: ["with arrow=0.5"], "-1": ["with reversed arrow=0.5"], in: ["with arrow=0.3", "with reversed arrow=0.7"], out: ["with reversed arrow=0.3", "with arrow=0.7"] };
+
+  const colorOption = hex => `color={rgb,255:red,${parseInt(hex.slice(1, 3), 16)};green,${parseInt(hex.slice(3, 5), 16)};blue,${parseInt(hex.slice(5, 7), 16)}}`;
+  const anchors = { east: "mid east", west: "mid west", center: "mid" };
+  const fonts = { 1.2: "\\large", 1.44: "\\Large" };
 
   /**
-   * @param {{displayText: string, latexMath: string | null}} resolvedLabel
+   * The tikzpicture of a diagram, without a document around it.
+   * @param {Diagram} diagram
    * @returns {string}
    */
-  function formatResolvedLabel(resolvedLabel) {
-    if (resolvedLabel.latexMath !== null) {
-      return `$${resolvedLabel.latexMath}$`;
-    }
-    return model.labelParts(resolvedLabel.displayText).map(part => {
-      const base = escapeLatexText(part.text);
-      if (!part.sub && !part.sup) return base;
-      const sub = part.sub ? `_{\\text{${escapeLatexText(part.sub)}}}` : "";
-      const sup = part.sup ? `^{\\text{${escapeLatexText(part.sup)}}}` : "";
-      return base + "$" + "{}" + sub + sup + "$";
-    }).join("");
-  }
-
-  /**
-   * Choose TikZ-Feynman edge label side (`edge label` vs `edge label'`) to match
-   * the canvas preview normal-offset direction in `app/preview.js`.
-   * @param {{x: number, y: number}} from
-   * @param {{x: number, y: number}} to
-   * @returns {"edge label" | "edge label'"}
-   */
-  function edgeLabelKey(from, to) {
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const length = Math.hypot(dx, dy);
-    if (length === 0) return "edge label";
-
-    let nx = -dy / length;
-    let ny = dx / length;
-    if (ny > 0.25 || (Math.abs(ny) <= 0.25 && nx > 0)) {
-      nx = -nx;
-      ny = -ny;
-    }
-
-    // In TikZ (y-up), `edge label` sits on the left side of the edge from -> to.
-    // Converted back to screen coordinates (y-down), that left normal is (dy/len, -dx/len).
-    const dot = nx * (dy / length) + ny * (-dx / length);
-    return dot >= 0 ? "edge label" : "edge label'";
-  }
-
-  /**
-   * Compute TeX coordinates (in cm, y-up) for every vertex, preserving exact relative layout.
-   * @param {Diagram} diagram
-   * @param {number} [pxPerCm]
-   * @returns {{scalePxPerCm: number, originX: number, originY: number, vertices: Array<{id: string, texId: string, xCm: number, yCm: number, vertex: Vertex}>}}
-   */
-  function computeTexLayout(diagram, pxPerCm = DEFAULT_PX_PER_CM) {
-    if (!Number.isFinite(pxPerCm) || pxPerCm <= 0) {
-      throw new RangeError("pxPerCm must be a positive finite number.");
-    }
-    if (!diagram.vertices.length) {
-      return { scalePxPerCm: pxPerCm, originX: 0, originY: 0, vertices: [] };
-    }
-    const minX = Math.min(...diagram.vertices.map((vertex) => vertex.x));
-    const maxY = Math.max(...diagram.vertices.map((vertex) => vertex.y));
-
-    const vertices = diagram.vertices.map((vertex, index) => ({
-      id: vertex.id,
-      texId: `v${index + 1}`,
-      xCm: (vertex.x - minX) / pxPerCm,
-      yCm: (maxY - vertex.y) / pxPerCm,
-      vertex
-    }));
-    return { scalePxPerCm: pxPerCm, originX: minX, originY: maxY, vertices };
-  }
-
-  /**
-   * Generate a complete standalone TikZ-Feynman LaTeX document from a validated Diagram.
-   * @param {Diagram} diagram
-   * @param {{pxPerCm?: number}} [options]
-   * @returns {string}
-   */
-  function generateTex(diagram, options = {}) {
+  function generatePicture(diagram) {
     const errors = model.validateDiagram(diagram);
-    if (errors.length > 0) {
-      throw new Problem("tex.invalid", { errors: errors.join(", ") });
-    }
-    if (diagram.vertices.length === 0) {
-      throw new Problem("tex.empty");
-    }
+    if (errors.length) throw new Problem("tex.invalid", { errors: errors.join(", ") });
+    if (!diagram.vertices.length && !diagram.notes?.length) throw new Problem("tex.empty");
 
-    const pxPerCm = options.pxPerCm ?? DEFAULT_PX_PER_CM;
-    const layout = computeTexLayout(diagram, pxPerCm);
-    const byId = new Map(layout.vertices.map((entry) => [entry.id, entry]));
+    const notes = diagram.notes ?? [];
+    const points = [...diagram.vertices, ...notes];
+    const originX = Math.min(...points.map(p => p.x)), originY = Math.max(...points.map(p => p.y));
+    const at = ({ x, y }) => `(${formatCoord((x - originX) / PX_PER_CM)}, ${formatCoord((originY - y) / PX_PER_CM)})`;
+    const names = new Map(diagram.vertices.map((v, i) => [v.id, `v${i + 1}`]));
+    const places = new Map(diagram.vertices.map(v => [v.id, v]));
+    const { labels, momenta, geometry, degree } = model.layoutLabels(diagram);
+    const cm = px => `${formatCoord(px / PX_PER_CM)}cm`;
+    const used = new Set(), body = [];
+    const draw = (options, path) => body.push(`    \\draw[${options.filter(Boolean).join(", ")}] ${path};`);
 
-    const lines = [
-      `% Generated by Feynman Drawing Board: ${sanitizeComment(diagram.title)}`,
-      `% Scale: ${pxPerCm} px = 1 cm (y-axis inverted from screen coordinates)`,
-      "\\documentclass[border=10pt]{standalone}",
-      "\\usepackage{amsmath,amssymb}",
-      "\\usepackage[compat=1.1.0]{tikz-feynman}",
-      "\\begin{document}",
-      "\\begin{tikzpicture}[line width=1pt]",
-      "  \\begin{feynman}"
-    ];
+    for (const v of diagram.vertices) body.push(`    \\vertex (${names.get(v.id)}) at ${at(v)};`);
 
-    const { degree, endpoints, styles } = model.labelLayout(diagram);
-    for (const entry of layout.vertices) {
-      const { vertex, texId, xCm, yCm } = entry;
-      const opts = [];
-      const showDot = vertex.marker === "dot" && !degree.get(vertex.id);
-      if (showDot) opts.push("dot", "inner sep=0pt", "minimum size=2pt");
-      if (vertex.marker === "cross") opts.push("crossed dot");
-      const particle = endpoints.get(vertex.id);
-      if (particle) opts.push(`label=${particle.side}:{${formatResolvedLabel(particle.label)}}`);
-      if (vertex.label) {
-        const resolved = model.resolveLabel(vertex.label);
-        const labelTex = formatResolvedLabel(resolved);
-        if (labelTex) {
-          const position = vertex.labelSide ?? (vertex.y < 38 ? "below" : "above");
-          opts.push(`label=${position}:{${labelTex}}`);
-        }
+    const noteColor = note => note.color && colorOption(model.colors[note.color]);
+    for (const n of notes) if (n.kind === "box") draw([noteColor(n), "dashed", "rounded corners=4pt", "line width=0.75pt"], `${at(n)} rectangle ${at({ x: n.x2, y: n.y2 })}`);
+
+    for (const edge of model.paintOrder(diagram)) {
+      const curve = geometry.get(edge.id);
+      if (!curve.length) continue;
+      // Waves and coils need some length; TeX stops on a shorter one.
+      const { pattern, arrow } = curve.length < 6 ? { pattern: "straight", arrow: 0 } : model.resolveEdgeStyle(edge);
+      if (edge.over) {
+        const { points: p, width } = model.gapUnder(curve, pattern);
+        draw(["white", `line width=${formatCoord(width / 2.1)}pt`], p.length === 2 ? `${at(p[0])} -- ${at(p[1])}` : `plot[smooth] coordinates {${p.map(at).join(" ")}}`);
       }
-      const optPart = opts.length > 0 ? ` [${opts.join(", ")}]` : "";
-      // An explicit empty node body keeps TikZ-Feynman from resetting the dot to a coordinate.
-      const body = showDot || vertex.marker === "cross" ? " {}" : "";
-      lines.push(`    \\vertex${optPart} (${texId}) at (${formatCoord(xCm)}, ${formatCoord(yCm)})${body};`);
-    }
-
-    const straight = [];
-    const curved = [];
-    for (const edge of diagram.edges) {
-      const from = byId.get(edge.from);
-      const to = byId.get(edge.to);
-      const controls = model.edgeControls(edge, from.vertex, to.vertex);
-      if (controls) curved.push({ edge, from, to, controls });
-      else straight.push(edge);
-    }
-    if (straight.length > 0) {
-      lines.push("    \\diagram* {");
-      for (const edge of straight) {
-        const fromEntry = byId.get(edge.from);
-        const toEntry = byId.get(edge.to);
-        if (!fromEntry || !toEntry) continue;
-        const style = styles.get(edge.id);
-        const tikzStyle = model.lineKinds[style.lineKind].tikzStyle;
-        const opts = [tikzStyle];
-        if (style.label && !edge.labelSide) {
-          const labelTex = formatResolvedLabel(style.label);
-          if (labelTex) {
-            const key = edgeLabelKey(fromEntry.vertex, toEntry.vertex);
-            opts.push(`${key}={${labelTex}}`);
-          }
-        }
-        lines.push(`      (${fromEntry.texId}) -- [${opts.join(", ")}] (${toEntry.texId}),`);
+      // A name where the line reaches the vertex, a position where a blob cuts it short.
+      const end = (id, p) => { const v = places.get(id); return Math.hypot(v.x - p.x, v.y - p.y) < 0.05 ? `(${names.get(id)})` : at(p); };
+      const first = end(edge.from, curve.at(0)), last = end(edge.to, curve.at(1));
+      const path = curve.kind === "line" ? `${first} -- ${last}`
+        : first + curve.pieces().map(([a, b, p], i, all) => ` .. controls ${at(a)} and ${at(b)} .. ${i === all.length - 1 ? last : at(p)}`).join("");
+      const hex = model.edgeColor(diagram, edge), color = hex && colorOption(hex);
+      // A wave has at least one period.
+      const waves = pattern.includes("wave");
+      for (const style of pattern === "straight" ? [straight[arrow]] : styles[pattern]) {
+        if (definitions[style]) used.add(style);
+        // Whole teeth only, so that the line ends on its axis.
+        draw([style === "zigzag line" ? `zigzag line=${cm(curve.length / Math.max(1, Math.round(curve.length / 12)) - 0.06)}` : style, color, waves && curve.length < 15.5 && `decoration={segment length=${cm(curve.length * 0.95)}}`], path);
       }
-      lines.push("    };");
+      if (pattern !== "straight" && arrow) for (const style of arrowStyles[arrow]) body.push(`    \\path[${[color, style].filter(Boolean).join(", ")}] ${path};`);
     }
 
-    const texPoint = ({ x, y }) =>
-      `(${formatCoord((x - layout.originX) / pxPerCm)}, ${formatCoord((layout.originY - y) / pxPerCm)})`;
-    for (const edge of straight) {
-      if (!edge.labelSide) continue;
-      const label = styles.get(edge.id).label;
-      if (!label) continue;
-      const point = model.positionedLabel(byId.get(edge.from).vertex, byId.get(edge.to).vertex, null, edge.labelSide);
-      lines.push(`    \\node at ${texPoint(point)} {${formatResolvedLabel(label)}};`);
+    for (const { points: p, color } of momenta) {
+      draw(["-Stealth", "line width=0.7pt", color && colorOption(color)], p.length === 2 ? `${at(p[0])} -- ${at(p[1])}` : `plot[smooth] coordinates {${p.map(at).join(" ")}}`);
     }
-    for (const { edge, from, to, controls } of curved) {
-      const style = styles.get(edge.id);
-      const [a, b] = controls.map(texPoint);
-      lines.push(`    \\path[/tikzfeynman/${model.lineKinds[style.lineKind].tikzStyle}] (${from.texId}.center) .. controls ${a} and ${b} .. (${to.texId}.center);`);
-      if (style.label) {
-        const point = edge.labelSide ? model.positionedLabel(from.vertex, to.vertex, controls, edge.labelSide) : model.curveLabelPoint(from.vertex, to.vertex, controls);
-        lines.push(`    \\node at ${texPoint(point)} {${formatResolvedLabel(style.label)}};`);
+
+    for (const v of diagram.vertices) {
+      const marker = v.marker === "dot" ? (degree.get(v.id) ? "none" : "bullet") : v.marker;
+      if (marker === "none") continue;
+      const { rx, ry } = v.marker === "dot" ? { rx: 2.6, ry: 2.6 } : model.markerRadii(v);
+      const where = `(${names.get(v.id)})`, color = v.color && colorOption(model.colors[v.color]);
+      const shape = rx === ry ? `circle[radius=${cm(rx)}]` : `ellipse[x radius=${cm(rx)}, y radius=${cm(ry)}]`;
+      const cross = k => [1, -1].map(s => `${at({ x: v.x - rx * k, y: v.y - s * ry * k })} -- ${at({ x: v.x + rx * k, y: v.y + s * ry * k })}`).join(" ");
+      if (marker === "bullet" || marker === "black") body.push(`    \\fill[${color ?? ""}] ${where} ${shape};`);
+      else if (marker === "square") body.push(`    \\fill[${color ?? ""}] ${at({ x: v.x - rx, y: v.y - ry })} rectangle ${at({ x: v.x + rx, y: v.y + ry })};`);
+      else if (marker === "times") draw([color], cross(1));
+      else {
+        draw([color, marker === "blob" ? "preaction={fill=white}, pattern=north west lines" + (color ? `, pattern ${color}` : "") : marker === "gray" ? "fill=black!18" : "fill=white"], `${where} ${shape}`);
+        if (marker === "cross") draw([color], cross(Math.SQRT1_2));
       }
     }
 
-    lines.push(
+    for (const n of notes) {
+      // Drawn without a length these would stop TeX.
+      const length = n.kind === "text" ? 0 : Math.hypot(n.x2 - n.x, n.y2 - n.y);
+      if (length < 1) continue;
+      if (n.kind === "cone") {
+        const { rim, sides } = model.coneOutline(n);
+        draw([noteColor(n), "line width=0.75pt"], `${sides.map(p => `${at(n)} -- ${at(p)}`).join(" ")} ${rim.slice(0, -1).map(at).join(" -- ")} -- cycle`);
+      }
+      const line = `${at(n)} -- ${n.kind === "text" ? "" : at({ x: n.x2, y: n.y2 })}`;
+      if (n.kind === "brace") draw([noteColor(n), `decorate, decoration={brace, amplitude=${formatCoord(Math.min(5, length / 8.4))}pt}`, "line width=0.75pt"], line);
+      if (n.kind === "arrow") draw([noteColor(n), "-Stealth", "line width=0.75pt"], line);
+      if (n.kind === "cut") draw([noteColor(n), "dash pattern=on 4.5pt off 3pt", "line width=0.75pt"], line);
+    }
+
+    const font = fonts[diagram.fontScale];
+    for (const label of labels) {
+      const tex = mathtext.toTex(model.readLabel(label.text));
+      if (!tex) continue;
+      body.push(`    \\node[label text, anchor=${anchors[label.anchor] ?? label.anchor}${label.color ? ", " + colorOption(label.color) : ""}] at ${at(label)} {${tex}};`);
+    }
+    const options = ["line width=1pt", `label text/.style={inner sep=1pt, outer sep=0pt${font ? ", font=" + font : ""}}`, ...[...used].map(name => definitions[name])];
+    return [
+      `\\begin{tikzpicture}[${options.join(",\n    ")}]`,
+      "  \\begin{feynman}",
+      ...body,
       "  \\end{feynman}",
-      "\\end{tikzpicture}",
+      "\\end{tikzpicture}"
+    ].join("\n");
+  }
+
+  const needsJapanese = diagram => mathtext.hasCjk(JSON.stringify([diagram.vertices, diagram.edges, diagram.notes ?? []]));
+  /** Packages a document needs for the picture. */
+  function preamble(diagram) {
+    return ["\\usepackage{amsmath,amssymb}", "\\usepackage[compat=1.1.0]{tikz-feynman}", "\\usetikzlibrary{arrows.meta,patterns,decorations.pathreplacing,decorations.pathmorphing}",
+      ...(needsJapanese(diagram) ? ["\\ifdefined\\directlua\\IfFileExists{luatexja.sty}{\\usepackage{luatexja}}{}\\fi"] : [])];
+  }
+
+  /** A complete standalone document. */
+  function generateTex(diagram) {
+    const picture = generatePicture(diagram);
+    return [
+      `% Generated by Feynman Drawing Board: ${sanitizeComment(diagram.title)}`,
+      "\\documentclass[border=10pt]{standalone}",
+      ...preamble(diagram),
+      "\\begin{document}",
+      picture,
       "\\end{document}",
       ""
-    );
-
-    return lines.join("\n");
+    ].join("\n");
+  }
+  /** What to paste into a paper. */
+  function generateSnippet(diagram) {
+    const picture = generatePicture(diagram);
+    return [...preamble(diagram).map(line => "% " + line), picture, ""].join("\n");
   }
 
-  /**
-   * Build a safe base filename from diagram title.
-   * @param {string} title
-   * @returns {string}
-   */
+  /** Build a safe base filename from the diagram title. */
   function buildFileStem(title) {
     const normalized = String(title ?? "")
       .trim()
@@ -367,11 +169,5 @@
     return normalized || "feynman-diagram";
   }
 
-  globalThis.FeynmanDrawingBoard.latex = Object.freeze({
-    DEFAULT_PX_PER_CM,
-    escapeLatexText,
-    computeTexLayout,
-    generateTex,
-    buildFileStem
-  });
+  globalThis.FeynmanDrawingBoard.latex = Object.freeze({ generateTex, generatePicture, generateSnippet, buildFileStem });
 })();
